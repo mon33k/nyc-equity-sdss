@@ -10,3 +10,10 @@ Press CTRL+C to quit
 127.0.0.1 - - [22/Dec/2026 23:00:53] "GET /api/score?w_transit=0.60&w_ada=0.50&w_parks=0.20 HTTP/1.1" 400 -
 127.0.0.1 - - [22/Dec/2026 23:00:53] "GET /api/route?close_lex=false HTTP/1.1" 200 -
 127.0.0.1 - - [22/Dec/2026 23:00:53] "GET /api/route?close_lex=true HTTP/1.1" 200 -
+127.0.0.1 - - [22/Dec/2026 23:42:55] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [22/Dec/2026 23:42:56] "GET /api/health HTTP/1.1" 200 -
+127.0.0.1 - - [22/Dec/2026 23:42:56] "GET /api/route?lon1=-73.9642&lat1=40.7681&lon2=-73.9754&lat2=40.7518&close_lex=false HTTP/1.1" 200 -
+127.0.0.1 - - [22/Dec/2026 23:42:56] "GET /api/isochrone HTTP/1.1" 200 -
+127.0.0.1 - - [22/Dec/2026 23:42:56] "GET /api/score?w_transit=0.34&w_ada=0.33&w_parks=0.33&min_score=0&method=wlc HTTP/1.1" 200 -
+127.0.0.1 - - [22/Dec/2026 23:42:56] "GET /favicon.ico HTTP/1.1" 404 -
+127.0.0.1 - - [22/Dec/2026 23:43:03] "GET /api/score?w_transit=0.2&w_ada=0.65&w_parks=0.15&min_score=0&method=wlc HTTP/1.1" 200 -
