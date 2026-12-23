@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NYC Multi-Stakeholder Equity &amp; Mobility SDSS</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --slate: #1e3a5f;
+      --teal: #0f766e;
+      --coral: #c2410c;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #dbe2ea;
+      --muted: #475569;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; color: #0f172a; background: var(--bg); }
+    .app-shell { display: grid; grid-template-columns: 390px 1fr; height: 100vh; width: 100vw; }
+    .sidebar { overflow-y: auto; padding: 12px 16px; background: var(--bg); border-right: 1px solid var(--border); display: flex; flex-direction: column; gap: 12px; }
+    #map { width: 100%; height: 100%; }
+
+    header h1 { margin: 0 0 4px 0; font-size: 1.08rem; color: var(--slate); }
+    .subtitle { margin: 0; font-size: 0.78rem; color: var(--muted); }
+    .mode-pill { display: inline-block; margin-top: 6px; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 600; background: #e0f2fe; color: var(--slate); }
+    .mode-pill.live { background: #ccfbf1; color: #115e59; }
+    .mode-pill.error { background: #fee2e2; color: #991b1b; }
+
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 11px 12px; }
+    .card h2 { margin: 0 0 8px 0; font-size: 0.84rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--slate); }
+
+    .preset-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+    .preset-btn { border: 1px solid var(--border); background: #fff; color: #1e293b; padding: 5px 8px; border-radius: 6px; font-size: 0.74rem; cursor: pointer; font-weight: 500; }
+    .preset-btn:hover { border-color: var(--teal); }
+    .preset-btn.active { background: var(--slate); color: #fff; border-color: var(--slate); }
+
+    .slider-row { margin-bottom: 8px; }
+    .slider-head { display: flex; justify-content: space-between; font-size: 0.78rem; margin-bottom: 2px; }
+    input[type="range"] { width: 100%; accent-color: var(--teal); cursor: pointer; }
+    .method-row { display: flex; gap: 10px; font-size: 0.78rem; margin: 6px 0 8px 0; }
+    .weight-sum { font-size: 0.74rem; color: var(--teal); font-weight: 600; }
+
+    .gauges { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; text-align: center; margin-bottom: 10px; }
+    .gauge-box svg { width: 88px; height: 88px; transform: rotate(-90deg); }
+    .gauge-bg { fill: none; stroke: #e2e8f0; stroke-width: 9; }
+    .gauge-fg { fill: none; stroke-width: 9; stroke-linecap: round; transition: stroke-dashoffset 0.35s ease; }
+    .gauge-val { font-size: 1.02rem; font-weight: 700; color: var(--slate); margin-top: -56px; position: relative; }
+    .gauge-lbl { font-size: 0.71rem; color: var(--muted); margin-top: 34px; }
+
+    .boro-bar { display: grid; grid-template-columns: 88px 1fr 42px; align-items: center; gap: 6px; font-size: 0.75rem; margin-bottom: 5px; }
+    .bar-track { height: 9px; background: #e2e8f0; border-radius: 5px; overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--teal); transition: width 0.3s ease; }
+
+    .rank-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    .rank-list { list-style: none; padding: 0; margin: 4px 0 0 0; font-size: 0.72rem; }
+    .rank-list li { padding: 3px 4px; border-bottom: 1px solid #f1f5f9; cursor: pointer; display: flex; justify-content: space-between; gap: 4px; }
+    .rank-list li:hover { background: #f1f5f9; }
+
+    select, .check-label { font-size: 0.78rem; width: 100%; }
+    select { padding: 5px; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 8px; background: #fff; }
+    .route-metrics { margin-top: 8px; font-size: 0.76rem; background: #f8fafc; border: 1px solid var(--border); border-radius: 6px; padding: 7px 8px; }
+    .delay-badge { display: inline-block; padding: 1px 6px; border-radius: 4px; font-weight: 700; font-size: 0.72rem; background: #ffedd5; color: var(--coral); }
+
+    .legend { background: rgba(255,255,255,0.95); padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border); font-size: 0.74rem; line-height: 1.5; }
+    .legend i { display: inline-block; width: 13px; height: 13px; margin-right: 6px; vertical-align: middle; border: 1px solid #64748b; }
+    .status-foot { font-size: 0.71rem; color: var(--muted); display: flex; justify-content: space-between; }
+
+    @media (max-width: 860px) {
+      .app-shell { grid-template-columns: 1fr; grid-template-rows: 54vh auto; height: auto; }
+      #map { height: 54vh; }
+    }
+  </style>
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar">
+    <header>
+      <h1>NYC Equity &amp; Mobility SDSS</h1>
+      <p class="subtitle">GTECH 732 &bull; Multi-Stakeholder MCDA &amp; Dynamic Routing</p>
+      <span id="modePill" class="mode-pill">Detecting backend...</span>
+    </header>
+
+    <!-- 1. Stakeholder Archetypes -->
+    <section class="card">
+      <h2>1. Stakeholder Archetypes</h2>
+      <div class="preset-grid" id="presetGrid"></div>
+    </section>
+
+    <!-- 2. MCDA Criteria Weights & Aggregation Rule -->
+    <section class="card">
+      <h2>2. MCDA Criteria &amp; Combination Rule</h2>
+      <div class="method-row">
+        <label><input type="radio" name="mcdaMethod" value="wlc" checked /> Compensatory (WLC)</label>
+        <label><input type="radio" name="mcdaMethod" value="fuzzy_and" /> Non-Compensatory (Fuzzy-AND)</label>
+      </div>
+      <div id="sliderBox">
+        <div class="slider-row">
+          <div class="slider-head"><span>Subway Transit Density</span><strong id="lblTransit">34.0%</strong></div>
+          <input id="slTransit" type="range" min="0" max="100" value="34" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>Nearby ADA Station Access</span><strong id="lblAda">33.0%</strong></div>
+          <input id="slAda" type="range" min="0" max="100" value="33" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>Clipped Parkland Coverage</span><strong id="lblParks">33.0%</strong></div>
+          <input id="slParks" type="range" min="0" max="100" value="33" />
+        </div>
+        <div class="weight-sum" id="weightSum">Normalized Sum: 1.0000 (Valid)</div>
+      </div>
+      <div class="slider-row" style="margin-top:8px; margin-bottom:0;">
+        <div class="slider-head"><span>Min Equity Score Filter</span><strong id="lblMinScore">0.00</strong></div>
+        <input id="slMinScore" type="range" min="0" max="80" value="0" />
+      </div>
+    </section>
+
+    <!-- 3. Real-Time Multi-Criteria Scorecard Gauges -->
+    <section class="card">
+      <h2>3. Live Multi-Criteria Scorecard</h2>
+      <div class="gauges">
+        <div class="gauge-box">
+          <svg viewBox="0 0 100 100">
+            <circle class="gauge-bg" cx="50" cy="50" r="40"></circle>
+            <circle id="gaugeMeanArc" class="gauge-fg" stroke="#0f766e" cx="50" cy="50" r="40"></circle>
+          </svg>
+          <div class="gauge-val" id="gaugeMeanVal">--</div>
+          <div class="gauge-lbl">Citywide Mean Score</div>
+        </div>
+        <div class="gauge-box">
+          <svg viewBox="0 0 100 100">
+            <circle class="gauge-bg" cx="50" cy="50" r="40"></circle>
+            <circle id="gaugeHighArc" class="gauge-fg" stroke="#1e3a5f" cx="50" cy="50" r="40"></circle>
+          </svg>
+          <div class="gauge-val" id="gaugeHighVal">--</div>
+          <div class="gauge-lbl">High-Equity NTAs (&ge;0.60)</div>
+        </div>
+      </div>
+      <div id="boroBars"></div>
+      <div class="rank-cols">
+        <div>
+          <strong style="font-size:0.73rem; color:var(--teal);">Top 3 Neighborhoods</strong>
+          <ul class="rank-list" id="topList"></ul>
+        </div>
+        <div>
+          <strong style="font-size:0.73rem; color:var(--coral);">Bottom 3 Priority</strong>
+          <ul class="rank-list" id="botList"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Vehicular pgRouting Detour Simulator -->
+    <section class="card">
+      <h2>4. Emergency Routing &amp; Closure Simulator</h2>
+      <select id="corridorSelect">
+        <option value="lex_south">68th &amp; Lex &rarr; 42nd &amp; Lex (Southbound)</option>
+        <option value="lex_north">42nd &amp; Lex &rarr; 68th &amp; Lex (Northbound One-Way Test)</option>
+        <option value="qboro_lic">Hunter College &rarr; Court Sq, LIC (Queensboro Bridge)</option>
+      </select>
+      <label class="check-label">
+        <input id="chkCloseLex" type="checkbox" /> Simulate Lexington Avenue Closure (Detour)
+      </label>
+      <div class="route-metrics" id="routeMetrics">Loading vehicular route...</div>
+    </section>
+
+    <div class="status-foot">
+      <span id="statusMsg">Initializing...</span>
+      <span id="latencyMsg"></span>
+    </div>
+  </aside>
+
+  <main id="map"></main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// === 1. Configuration & Stakeholder Archetypes ===
+const PRESETS = [
+  { id: "balanced",  name: "Balanced Equity",        w: [34, 33, 33], method: "wlc" },
+  { id: "commuter",  name: "Commuter Mobility",      w: [65, 20, 15], method: "wlc" },
+  { id: "ada",       name: "Universal ADA Access",   w: [20, 65, 15], method: "wlc" },
+  { id: "greening",  name: "Urban Greening",         w: [15, 20, 65], method: "wlc" },
+  { id: "fuzzy_min", name: "Strict Floor (Fuzzy-AND)", w: [34, 33, 33], method: "fuzzy_and" }
+];
+
+const CORRIDORS = {
+  lex_south: { label: "68th & Lex -> 42nd & Lex", orig: [-73.9642, 40.7681], dest: [-73.9754, 40.7518] },
+  lex_north: { label: "42nd & Lex -> 68th & Lex", orig: [-73.9754, 40.7518], dest: [-73.9642, 40.7681] },
+  qboro_lic: { label: "Hunter -> Court Sq, LIC",  orig: [-73.9642, 40.7681], dest: [-73.9455, 40.7471] }
+};
+
+const BOROUGHS = ["Manhattan", "Bronx", "Brooklyn", "Queens", "Staten Island"];
+
+let appMode = "static_github";
+let staticBaseFeatures = null;
+let staticRoutesCache = null;
+let ntaLayerById = {};
+let debounceTimer = null;
+let activeCorridorCoords = { ...CORRIDORS.lex_south };
+
+// === 2. Initialize Leaflet Map (No-API-Key Basemaps + Canvas Rendering) ===
+const map = L.map("map", { preferCanvas: true }).setView([40.728, -73.965], 11);
+
+const esriGray = L.tileLayer(
+  "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+  { attribution: "Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ", maxZoom: 18 }
+).addTo(map);
+
+const osmTiles = L.tileLayer(
+  "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+  { attribution: "&copy; OpenStreetMap contributors", maxZoom: 19 }
+);
+
+const scoreLayerGroup = L.layerGroup().addTo(map);
+const isoLayerGroup   = L.layerGroup().addTo(map);
+const routeLayerGroup = L.layerGroup().addTo(map);
+
+L.control.layers(
+  { "Esri Light Gray": esriGray, "OpenStreetMap": osmTiles },
+  {
+    "MCDA Equity Score": scoreLayerGroup,
+    "5-Min Emergency Isochrone": isoLayerGroup,
+    "Vehicular pgRouting": routeLayerGroup
+  },
+  { collapsed: false }
+).addTo(map);
+
+// ColorBrewer Color-Blind-Safe Sequential YlGnBu Palette (Fixed Absolute Breaks)
+function getScoreColor(s) {
+  return s >= 0.75 ? "#084081" :
+         s >= 0.55 ? "#2b8cbe" :
+         s >= 0.35 ? "#7bccc4" :
+         s >= 0.20 ? "#ccebc5" : "#f7fcf0";
+}
+
+const legend = L.control({ position: "bottomright" });
+legend.onAdd = () => {
+  const div = L.DomUtil.create("div", "legend");
+  const grades = [
+    [0.75, "0.75 – 1.00 (High)"],
+    [0.55, "0.55 – 0.74"],
+    [0.35, "0.35 – 0.54"],
+    [0.20, "0.20 – 0.34"],
+    [0.00, "0.00 – 0.19 (Priority)"]
+  ];
+  div.innerHTML = "<strong>MCDA Equity Score</strong><br>" +
+    grades.map(([v, txt]) => `<i style="background:${getScoreColor(v)}"></i>${txt}`).join("<br>");
+  return div;
+};
+legend.addTo(map);
+
+// === 3. DOM References & Weight Normalization ===
+const slTransit = document.getElementById("slTransit");
+const slAda     = document.getElementById("slAda");
+const slParks   = document.getElementById("slParks");
+const slMin     = document.getElementById("slMinScore");
+
+function getCurrentParams() {
+  const method = document.querySelector('input[name="mcdaMethod"]:checked').value;
+  const rT = Number(slTransit.value), rA = Number(slAda.value), rP = Number(slParks.value);
+  const sum = rT + rA + rP || 1;
+  const wT = +(rT / sum).toFixed(4);
+  const wA = +(rA / sum).toFixed(4);
+  const wP = +(1.0 - wT - wA).toFixed(4);
+  const minScore = +(Number(slMin.value) / 100).toFixed(2);
+
+  document.getElementById("lblTransit").textContent = (wT * 100).toFixed(1) + "%";
+  document.getElementById("lblAda").textContent     = (wA * 100).toFixed(1) + "%";
+  document.getElementById("lblParks").textContent   = (wP * 100).toFixed(1) + "%";
+  document.getElementById("lblMinScore").textContent = minScore.toFixed(2);
+  document.getElementById("sliderBox").style.opacity = method === "fuzzy_and" ? "0.45" : "1";
+  document.getElementById("weightSum").textContent =
+    method === "fuzzy_and"
+      ? "Fuzzy-AND: Minimum of (Transit, ADA, Parks) — weights ignored"
+      : `Normalized Sum: ${(wT + wA + wP).toFixed(4)} (Valid)`;
+
+  return { wT, wA, wP, minScore, method };
+}
+
+// === 4. Client-Side MCDA Engine (Exact Parity with PostGIS fn_score_nyc_mcda) ===
+function computeStaticScores(baseFeatures, { wT, wA, wP, minScore, method }) {
+  const scored = baseFeatures.map((feat) => {
+    const p = feat.properties;
+    const raw = method === "fuzzy_and"
+      ? Math.min(p.f_transit, p.f_ada, p.f_parks)
+      : (p.f_transit * wT + p.f_ada * wA + p.f_parks * wP);
+    const sdss_score = Math.round(raw * 10000) / 10000;
+    return { ...feat, properties: { ...p, sdss_score } };
+  });
+
+  // Match PostgreSQL RANK() OVER (PARTITION BY borough ORDER BY score DESC)
+  const byBoro = {};
+  scored.forEach((f) => (byBoro[f.properties.borough] ||= []).push(f));
+  Object.values(byBoro).forEach((list) => {
+    list.sort((a, b) =>
+      b.properties.sdss_score - a.properties.sdss_score ||
+      a.properties.neighborhood.localeCompare(b.properties.neighborhood)
+    );
+    let prev = null, rank = 0;
+    list.forEach((f, idx) => {
+      if (f.properties.sdss_score !== prev) { rank = idx + 1; prev = f.properties.sdss_score; }
+      f.properties.boro_rank = rank;
+    });
+  });
+
+  const filtered = scored
+    .filter((f) => f.properties.sdss_score >= minScore)
+    .sort((a, b) =>
+      b.properties.sdss_score - a.properties.sdss_score ||
+      a.properties.neighborhood.localeCompare(b.properties.neighborhood)
+    );
+  return { type: "FeatureCollection", features: filtered };
+}
+
+// === 5. Render Map Layer & Real-Time SVG Scorecard Gauges ===
+function setGauge(arcId, valId, ratio01) {
+  const r = 40, circ = 2 * Math.PI * r;
+  const clamped = Math.max(0, Math.min(1, ratio01));
+  const arc = document.getElementById(arcId);
+  arc.style.strokeDasharray = circ;
+  arc.style.strokeDashoffset = circ * (1 - clamped);
+  document.getElementById(valId).textContent = (clamped * 100).toFixed(1) + "%";
+}
+
+function renderScorecard(features) {
+  if (!features.length) {
+    setGauge("gaugeMeanArc", "gaugeMeanVal", 0);
+    setGauge("gaugeHighArc", "gaugeHighVal", 0);
+    document.getElementById("boroBars").innerHTML = "<em style='font-size:0.75rem;'>No NTAs meet current filter.</em>";
+    document.getElementById("topList").innerHTML = "";
+    document.getElementById("botList").innerHTML = "";
+    return;
+  }
+
+  const meanScore = features.reduce((acc, f) => acc + f.properties.sdss_score, 0) / features.length;
+  const highShare = features.filter((f) => f.properties.sdss_score >= 0.60).length / features.length;
+  setGauge("gaugeMeanArc", "gaugeMeanVal", meanScore);
+  setGauge("gaugeHighArc", "gaugeHighVal", highShare);
+
+  // 5-Borough mean comparison bars
+  const boroHtml = BOROUGHS.map((b) => {
+    const subset = features.filter((f) => f.properties.borough === b);
+    const avg = subset.length ? subset.reduce((a, f) => a + f.properties.sdss_score, 0) / subset.length : 0;
+    return `<div class="boro-bar">
+      <span>${b}</span>
+      <div class="bar-track"><div class="bar-fill" style="width:${(avg * 100).toFixed(1)}%"></div></div>
+      <strong>${avg.toFixed(3)}</strong>
+    </div>`;
+  }).join("");
+  document.getElementById("boroBars").innerHTML = boroHtml;
+
+  // Clickable Top-3 and Bottom-3 lists
+  const makeRow = (f) => {
+    const p = f.properties;
+    return `<li data-nta="${p.nta2020}" title="${p.neighborhood} (${p.borough})">
+      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${p.neighborhood}</span>
+      <strong>${p.sdss_score.toFixed(3)}</strong>
+    </li>`;
+  };
+  document.getElementById("topList").innerHTML = features.slice(0, 3).map(makeRow).join("");
+  document.getElementById("botList").innerHTML = features.slice(-3).reverse().map(makeRow).join("");
+
+  document.querySelectorAll(".rank-list li").forEach((li) => {
+    li.addEventListener("click", () => {
+      const lyr = ntaLayerById[li.dataset.nta];
+      if (lyr) { map.fitBounds(lyr.getBounds(), { padding: [35, 35] }); lyr.openTooltip(); }
+    });
+  });
+}
+
+function renderScoreMap(fc) {
+  scoreLayerGroup.clearLayers();
+  ntaLayerById = {};
+  L.geoJSON(fc, {
+    style: (feat) => ({
+      fillColor: getScoreColor(feat.properties.sdss_score),
+      color: "#475569", weight: 0.7, fillOpacity: 0.68
+    }),
+    onEachFeature: (feat, layer) => {
+      const p = feat.properties;
+      ntaLayerById[p.nta2020] = layer;
+      layer.bindTooltip(
+        `<strong>${p.neighborhood}</strong> (${p.borough})<br>` +
+        `SDSS Score: <b>${Number(p.sdss_score).toFixed(4)}</b> (Borough #${p.boro_rank})<br>` +
+        `Transit: ${p.stations_per_sqmi}/sq mi (f=${Number(p.f_transit).toFixed(2)})<br>` +
+        `Nearby ADA: ${p.pct_ada_nearby}% (f=${Number(p.f_ada).toFixed(2)})<br>` +
+        `Parkland: ${p.pct_parkland}% (f=${Number(p.f_parks).toFixed(2)})`,
+        { sticky: true }
+      );
+      layer.on({
+        mouseover: (e) => e.target.setStyle({ weight: 2.3, color: "#0f172a" }),
+        mouseout:  (e) => e.target.setStyle({ weight: 0.7, color: "#475569" })
+      });
+    }
+  }).addTo(scoreLayerGroup);
+  renderScorecard(fc.features);
+}
+
+async function refreshScores() {
+  const params = getCurrentParams();
+  const t0 = performance.now();
+  try {
+    let fc;
+    if (appMode === "live_flask") {
+      const qs = new URLSearchParams({
+        w_transit: params.wT, w_ada: params.wA, w_parks: params.wP,
+        min_score: params.minScore, method: params.method
+      });
+      const resp = await fetch(`/api/score?${qs}`);
+      fc = await resp.json();
+      if (!resp.ok) throw new Error(fc.error || `HTTP ${resp.status}`);
+    } else {
+      fc = computeStaticScores(staticBaseFeatures, params);
+    }
+    renderScoreMap(fc);
+    document.getElementById("statusMsg").textContent = `${fc.features.length} NTAs rendered (${params.method.toUpperCase()})`;
+    document.getElementById("latencyMsg").textContent = `${(performance.now() - t0).toFixed(0)} ms`;
+  } catch (err) {
+    document.getElementById("statusMsg").textContent = `Error: ${err.message}`;
+  }
+}
+
+function scheduleRefresh() {
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(refreshScores, appMode === "live_flask" ? 160 : 15);
+}
+
+// === 6. Emergency Isochrone & Vehicular pgRouting Detour Display ===
+async function loadIsochrone() {
+  try {
+    const url = appMode === "live_flask" ? "/api/isochrone" : "./data/isochrone_5min.geojson";
+    const resp = await fetch(url);
+    if (!resp.ok) return;
+    const feat = await resp.json();
+    isoLayerGroup.clearLayers();
+    L.geoJSON(feat, {
+      style: { fillColor: "#2b8cbe", color: "#045a8d", weight: 1.8, fillOpacity: 0.18 }
+    }).bindTooltip(
+      `<strong>5-Min Emergency Isochrone</strong><br>${feat.properties.nodes} intersections (${feat.properties.sq_mi} sq mi)`
+    ).addTo(isoLayerGroup);
+  } catch (_) {}
+}
+
+async function refreshRoute() {
+  const key = document.getElementById("corridorSelect").value;
+  const closeLex = document.getElementById("chkCloseLex").checked;
+  const c = activeCorridorCoords;
+  const box = document.getElementById("routeMetrics");
+
+  try {
+    let normalData, activeData;
+    if (appMode === "live_flask") {
+      const mkUrl = (cl) => `/api/route?lon1=${c.orig[0]}&lat1=${c.orig[1]}&lon2=${c.dest[0]}&lat2=${c.dest[1]}&close_lex=${cl}`;
+      const rNorm = await fetch(mkUrl(false));
+      normalData = await rNorm.json();
+      if (!rNorm.ok) throw new Error(normalData.error);
+      if (closeLex) {
+        const rDet = await fetch(mkUrl(true));
+        activeData = await rDet.json();
+        if (!rDet.ok) throw new Error(activeData.error);
+      } else {
+        activeData = normalData;
+      }
+    } else {
+      normalData = staticRoutesCache[`${key}_false`];
+      activeData = staticRoutesCache[`${key}_${closeLex}`];
+    }
+
+    routeLayerGroup.clearLayers();
+    // Draw baseline normal route in solid teal
+    L.geoJSON(normalData.geojson, { style: { color: "#0f766e", weight: 5, opacity: 0.85 } }).addTo(routeLayerGroup);
+    // Overlay Lexington-closed detour in dashed coral when toggled on
+    if (closeLex) {
+      L.geoJSON(activeData.geojson, { style: { color: "#c2410c", weight: 4, dashArray: "7,6", opacity: 0.95 } }).addTo(routeLayerGroup);
+    }
+
+    // Add markers (draggable in live_flask mode!)
+    const dragOk = (appMode === "live_flask");
+    const mOrig = L.marker([c.orig[1], c.orig[0]], { draggable: dragOk }).bindPopup("Origin (drag in Live mode)").addTo(routeLayerGroup);
+    const mDest = L.marker([c.dest[1], c.dest[0]], { draggable: dragOk }).bindPopup("Destination (drag in Live mode)").addTo(routeLayerGroup);
+    if (dragOk) {
+      mOrig.on("dragend", (e) => { const ll = e.target.getLatLng(); activeCorridorCoords.orig = [+ll.lng.toFixed(5), +ll.lat.toFixed(5)]; refreshRoute(); });
+      mDest.on("dragend", (e) => { const ll = e.target.getLatLng(); activeCorridorCoords.dest = [+ll.lng.toFixed(5), +ll.lat.toFixed(5)]; refreshRoute(); });
+    }
+
+    const delta = (activeData.total_sec - normalData.total_sec).toFixed(1);
+    const delayHtml = closeLex ? ` <span class="delay-badge">+${delta}s detour</span>` : "";
+    box.innerHTML =
+      `<strong>${activeData.segments} road segments &bull; ${activeData.total_sec.toFixed(1)} sec</strong>${delayHtml}<br>` +
+      `<span style="color:var(--muted);">Streets: ${activeData.streets.slice(0, 6).join(", ")}</span>` +
+      (dragOk ? `<br><em style="color:var(--teal);font-size:0.7rem;">Tip: Drag blue pins anywhere in Midtown/UES/LIC!</em>` : "");
+  } catch (err) {
+    box.innerHTML = `<span style="color:#991b1b;">Route error: ${err.message}</span>`;
+  }
+}
+
+// === 7. Wire Controls & Startup Mode Detection ===
+const presetGrid = document.getElementById("presetGrid");
+PRESETS.forEach((p, idx) => {
+  const btn = document.createElement("button");
+  btn.className = "preset-btn" + (idx === 0 ? " active" : "");
+  btn.textContent = p.name;
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".preset-btn").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    slTransit.value = p.w[0]; slAda.value = p.w[1]; slParks.value = p.w[2];
+    document.querySelector(`input[name="mcdaMethod"][value="${p.method}"]`).checked = true;
+    refreshScores();
+  });
+  presetGrid.appendChild(btn);
+});
+
+[slTransit, slAda, slParks, slMin].forEach((el) => el.addEventListener("input", scheduleRefresh));
+document.querySelectorAll('input[name="mcdaMethod"]').forEach((r) => r.addEventListener("change", refreshScores));
+document.getElementById("corridorSelect").addEventListener("change", (e) => {
+  activeCorridorCoords = { ...CORRIDORS[e.target.value] };
+  refreshRoute();
+});
+document.getElementById("chkCloseLex").addEventListener("change", refreshRoute);
+
+async function initApp() {
+  const pill = document.getElementById("modePill");
+  const forceStatic = new URLSearchParams(window.location.search).get("mode") === "static";
+
+  if (!forceStatic) {
+    try {
+      const h = await fetch("/api/health");
+      if (h.ok) appMode = "live_flask";
+    } catch (_) { appMode = "static_github"; }
+  }
+
+  if (appMode === "live_flask") {
+    pill.textContent = "LIVE: PostGIS + pgRouting (Flask API)";
+    pill.classList.add("live");
+  } else {
+    pill.textContent = "STATIC: GitHub Pages (Client-Side MCDA)";
+    const [baseRes, rtRes] = await Promise.all([
+      fetch("./data/nyc_nta_base.geojson"),
+      fetch("./data/routes_scenarios.json")
+    ]);
+    if (!baseRes.ok) {
+      pill.textContent = "Missing static export — run export_static.py";
+      pill.classList.add("error");
+      return;
+    }
+    staticBaseFeatures = (await baseRes.json()).features;
+    staticRoutesCache  = await rtRes.json();
+  }
+
+  await Promise.all([refreshScores(), loadIsochrone(), refreshRoute()]);
+}
+
+initApp();
+</script>
+</body>
+</html>

@@ -1,0 +1,91 @@
+
+===== Setup =====
+sdss_reader
+setup OK
+   mode    | count |  mean  
+-----------+-------+--------
+ WLC       |   197 | 0.3225
+ Fuzzy-AND |   197 | 0.0992
+(2 rows)
+
+
+===== Part 1: headers and payload size =====
+HTTP/1.1 200 OK
+Content-Type: application/vnd.geo+json; charset=UTF-8
+Access-Control-Allow-Origin: *
+ raw_kb | pruned_kb 
+--------+-----------
+ 2000.1 |     205.7
+(1 row)
+
+
+===== Part 3: Flask =====
+Flask RSS: 40.2 MB
+{"db":"nyc_sdss","mode":"live_flask","status":"ok","user":"sdss_reader"}
+
+HTTP 200 | 263602 B | 0.242784s
+--- min_score 0.80
+{"features":[],"type":"FeatureCollection"}
+
+HTTP 200 | 43 B
+--- Bad weights (must be 400)
+HTTP/1.1 400 BAD REQUEST
+Server: Werkzeug/3.0.1 Python/3.12.3
+Date: Wed, 23 Dec 2026 04:00:53 GMT
+Content-Type: application/json
+Content-Length: 54
+Access-Control-Allow-Origin: *
+Connection: close
+
+{"error":"WLC weights must sum to 1.0 (got 1.3000)."}
+
+--- close_lex=false
+91 167.7 ['3rd Avenue', 'East 42nd Street', 'East 43rd Street', 'East 68th Street', 'Lexington Avenue']
+--- close_lex=true
+90 231.7 ['2nd Avenue', 'East 43rd Street', 'East 49th Street', 'East 63rd Street', 'East 68th Street', 'FDR Drive', 'Unnamed segment', 'York Avenue']
+
+===== Part 5: export =====
+Exported nyc_nta_base.geojson     ->  251.5 KB
+Exported isochrone_5min.geojson   ->    1.0 KB
+Exported routes_scenarios.json    ->   83.0 KB
+total 340
+-rw-rw-r-- 1 mon33k mon33k   1022 Dec 22 23:00 isochrone_5min.geojson
+-rw-rw-r-- 1 mon33k mon33k 257563 Dec 22 23:00 nyc_nta_base.geojson
+-rw-rw-r-- 1 mon33k mon33k  85019 Dec 22 23:00 routes_scenarios.json
+
+===== Presets and layers in the dashboard code =====
+33:    .preset-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+34:    .preset-btn { border: 1px solid var(--border); background: #fff; color: #1e293b; padding: 5px 8px; border-radius: 6px; font-size: 0.74rem; cursor: pointer; font-weight: 500; }
+35:    .preset-btn:hover { border-color: var(--teal); }
+36:    .preset-btn.active { background: var(--slate); color: #fff; border-color: var(--slate); }
+87:      <div class="preset-grid" id="presetGrid"></div>
+178:const PRESETS = [
+194:let appMode = "static_github";
+498:const presetGrid = document.getElementById("presetGrid");
+499:PRESETS.forEach((p, idx) => {
+501:  btn.className = "preset-btn" + (idx === 0 ? " active" : "");
+504:    document.querySelectorAll(".preset-btn").forEach((b) => b.classList.remove("active"));
+510:  presetGrid.appendChild(btn);
+529:    } catch (_) { appMode = "static_github"; }
+
+===== Part 2: GeoServer =====
+Downloading GeoServer (about 100 MB)
+Memory before:
+               total        used        free      shared  buff/cache   available
+Mem:           31753        9363        5530        2304       19664       22390
+HTTP/1.1 302 Found
+Memory after:
+               total        used        free      shared  buff/cache   available
+Mem:           31753        9924        4933        2333       19728       21828
+GeoServer JVM RSS: 543.1 MB
+--- WMS GetCapabilities
+HTTP/1.1 200 OK
+Content-Type: text/xml
+--- WFS GeoJSON, layer topp:states
+HTTP/1.1 200 OK
+Content-Type: application/json;charset=utf-8
+{"type":"FeatureCollection","features":[{"type":"Feature","id":"states.1","geometry":{"type":"MultiPolygon","coordinates":[[[[-88.071564,37.51099],[-88.087883,37.476273],[-88.311707,37.442852],[-88.359177,37.409309],[-88.419853,37.420292],[-88.467644,37.400757],[-88.511322,37.296852],[-88.501427,37.257782],[-88.450699,37.205669],[-88.422516,37.1569
+GeoServer stopped
+
+===== DONE =====
+Flask is still running. Open http://127.0.0.1:5000/
